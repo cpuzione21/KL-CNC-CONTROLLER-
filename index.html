@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0a0f1e" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GRBL Controller" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>KL Production – GRBL Controller</title>
+  <style>
+    :root {
+      --bg:       #0a0f1e;
+      --surface:  #111827;
+      --card:     #1a2235;
+      --border:   #1e3a5f;
+      --accent:   #adff2f;
+      --accent2:  #7fff00;
+      --warn:     #ff6b35;
+      --danger:   #ff3366;
+      --text:     #e2e8f0;
+      --muted:    #64748b;
+      --radius:   12px;
+    }
+    .logo-wrap { display:flex; align-items:center; gap:8px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100dvh; overflow-x: hidden; }
+
+    /* ── HEADER ── */
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .logo { font-size: 18px; font-weight: 700; letter-spacing: 2px; color: var(--accent); }
+    .logo span { color: var(--accent2); }
+    #statusDot {
+      width: 10px; height: 10px; border-radius: 50%; background: var(--danger);
+      box-shadow: 0 0 8px var(--danger); transition: .3s;
+    }
+    #statusDot.connected { background: var(--accent2); box-shadow: 0 0 10px var(--accent2); }
+
+    /* ── TABS ── */
+    .tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; }
+    .tab {
+      flex: 1; min-width: 70px; padding: 10px 4px; font-size: 11px; font-weight: 600;
+      text-align: center; cursor: pointer; color: var(--muted); letter-spacing: .5px;
+      border-bottom: 2px solid transparent; transition: .2s; white-space: nowrap;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-icon { font-size: 18px; display: block; margin-bottom: 2px; }
+
+    /* ── PAGES ── */
+    .page { display: none; padding: 14px; }
+    .page.active { display: block; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
+    }
+    .card-title { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 18px; border-radius: 8px; font-size: 13px; font-weight: 600;
+      border: none; cursor: pointer; transition: all .15s; user-select: none;
+    }
+    .btn:active { transform: scale(.95); }
+    .btn-primary   { background: var(--accent);  color: #000; }
+    .btn-success   { background: var(--accent2); color: #000; }
+    .btn-danger    { background: var(--danger);  color: #fff; }
+    .btn-warn      { background: var(--warn);    color: #fff; }
+    .btn-outline   { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    .btn-ghost     { background: rgba(255,255,255,.05); color: var(--text); }
+    .btn-sm        { padding: 7px 12px; font-size: 12px; }
+    .btn-full      { width: 100%; }
+
+    /* ── CONNECT ── */
+    .connect-row { display: flex; gap: 8px; align-items: center; }
+    select, input[type=text], input[type=number] {
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 9px 12px; font-size: 13px; width: 100%;
+      outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+
+    /* ── POSITION DISPLAY ── */
+    .pos-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .pos-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px 8px; text-align: center;
+    }
+    .pos-label { font-size: 10px; color: var(--muted); font-weight: 700; letter-spacing: 1px; }
+    .pos-val { font-size: 22px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+    /* ── JOG PAD ── */
+    .jog-wrap { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .jog-grid { display: grid; grid-template-columns: repeat(3, 64px); grid-template-rows: repeat(3, 64px); gap: 6px; }
+    .jog-btn {
+      width: 64px; height: 64px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text);
+      font-size: 22px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: .1s; user-select: none;
+    }
+    .jog-btn:active { background: var(--accent); color: #000; transform: scale(.93); }
+    .jog-btn.center { background: var(--card); color: var(--accent); font-size: 13px; font-weight: 700; }
+    .jog-btn.empty  { visibility: hidden; }
+    .z-col { display: flex; flex-direction: column; gap: 6px; }
+    .z-btn {
+      width: 56px; height: 56px; border-radius: 12px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 20px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      transition: .1s; color: var(--text);
+    }
+    .z-btn:active { background: var(--accent2); color: #000; }
+    .jog-step-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+    .step-btn {
+      padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+    }
+    .step-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+    /* ── SPINDLE / FEED ── */
+    .slider-wrap { margin: 8px 0; }
+    .slider-label { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+    input[type=range] {
+      width: 100%; accent-color: var(--accent); height: 6px; border-radius: 3px; cursor: pointer;
+    }
+
+    /* ── CONSOLE ── */
+    #console {
+      background: #060b14; border: 1px solid var(--border); border-radius: 8px;
+      height: 200px; overflow-y: auto; padding: 8px; font-family: monospace; font-size: 12px;
+      color: var(--accent2); margin-bottom: 10px;
+    }
+    .con-line { margin: 1px 0; line-height: 1.4; }
+    .con-line.sent { color: var(--accent); }
+    .con-line.err  { color: var(--danger); }
+    .con-line.sys  { color: var(--muted); }
+    .cmd-row { display: flex; gap: 6px; }
+
+    /* ── MACROS ── */
+    .macro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .macro-btn {
+      padding: 14px 8px; border-radius: 10px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--text); font-size: 12px; font-weight: 600;
+      cursor: pointer; text-align: center; transition: .15s;
+    }
+    .macro-btn:active { border-color: var(--accent); color: var(--accent); }
+
+    /* ── GCODE SENDER ── */
+    textarea {
+      width: 100%; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); border-radius: 8px; padding: 10px; font-family: monospace;
+      font-size: 12px; resize: vertical; outline: none; min-height: 120px;
+    }
+    textarea:focus { border-color: var(--accent); }
+    .progress-bar-wrap { background: var(--surface); border-radius: 20px; height: 8px; overflow: hidden; margin: 8px 0; }
+    .progress-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 20px; width: 0%; transition: width .3s; }
+
+    /* ── SETTINGS ── */
+    .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .setting-row:last-child { border-bottom: none; }
+    .setting-label { font-size: 13px; }
+    .setting-sub { font-size: 11px; color: var(--muted); }
+    .toggle { position: relative; width: 44px; height: 24px; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider {
+      position: absolute; inset: 0; background: var(--surface); border-radius: 24px;
+      border: 1px solid var(--border); cursor: pointer; transition: .2s;
+    }
+    .toggle-slider::before {
+      content:''; position: absolute; width: 18px; height: 18px; border-radius: 50%;
+      background: var(--muted); bottom: 2px; left: 2px; transition: .2s;
+    }
+    .toggle input:checked + .toggle-slider { background: var(--accent); border-color: var(--accent); }
+    .toggle input:checked + .toggle-slider::before { transform: translateX(20px); background: #000; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--card); border: 1px solid var(--border); border-radius: 20px;
+      padding: 10px 20px; font-size: 13px; opacity: 0; transition: all .3s; pointer-events: none;
+      white-space: nowrap; z-index: 999;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ── BOTTOM NAV (mobile) ── */
+    .bottom-space { height: 20px; }
+
+    /* ── ALARM BADGE ── */
+    .alarm-banner {
+      display: none; background: var(--danger); color: #fff;
+      padding: 8px 16px; text-align: center; font-size: 13px; font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .alarm-banner.show { display: block; }
+
+    /* ── SCROLL ── */
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<div id="alarmBanner" class="alarm-banner">⚠ ALARM AKTIF — Tekan Reset untuk lanjut</div>
+
+<header>
+  <div class="logo-wrap">
+    <img src="icon-192.png" alt="KL Production" style="height:36px;border-radius:6px;object-fit:cover;" />
+    <div style="line-height:1.1">
+      <div style="font-size:13px;font-weight:700;color:#adff2f;letter-spacing:1px">KL PRODUCTION</div>
+      <div style="font-size:10px;color:var(--muted)">GRBL Controller</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <span id="statusText" style="font-size:12px;color:var(--muted)">Tidak terhubung</span>
+    <div id="statusDot"></div>
+  </div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('connect')"><span class="tab-icon">🔌</span>Koneksi</div>
+  <div class="tab" onclick="switchTab('jog')"><span class="tab-icon">🕹️</span>Jog</div>
+  <div class="tab" onclick="switchTab('gcode')"><span class="tab-icon">📄</span>G-Code</div>
+  <div class="tab" onclick="switchTab('console')"><span class="tab-icon">💻</span>Konsol</div>
+  <div class="tab" onclick="switchTab('settings')"><span class="tab-icon">⚙️</span>Setting</div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE: CONNECT -->
+<div id="page-connect" class="page active">
+
+  <div class="card">
+    <div class="card-title">🔌 Koneksi Serial (Web Serial API)</div>
+    <div style="margin-bottom:10px">
+      <div class="row2" style="margin-bottom:8px">
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Baud Rate</div>
+          <select id="baudRate">
+            <option value="115200" selected>115200</option>
+            <option value="57600">57600</option>
+            <option value="38400">38400</option>
+            <option value="9600">9600</option>
+          </select>
+        </div>
+        <div>
+          <div style="font-size:11px;color:var(--muted);margin-bottom:4px">Data Bits</div>
+          <select id="dataBits"><option value="8" selected>8</option><option value="7">7</option></select>
+        </div>
+      </div>
+    </div>
+    <div class="row2">
+      <button class="btn btn-primary btn-full" id="btnConnect" onclick="connectSerial()">🔌 Hubungkan</button>
+      <button class="btn btn-danger btn-full" id="btnDisconnect" onclick="disconnectSerial()" disabled>⏏ Putuskan</button>
+    </div>
+    <div style="margin-top:10px;padding:10px;background:var(--surface);border-radius:8px;font-size:11px;color:var(--muted);line-height:1.6">
+      💡 <b>Gunakan Chrome/Edge</b> di Android atau PC. Aktifkan USB Debugging jika menggunakan OTG ke mesin CNC.
+    </div>
+  </div>
+
+  <!-- Machine Status -->
+  <div class="card">
+    <div class="card-title">📊 Status Mesin</div>
+    <div class="pos-grid">
+      <div class="pos-box"><div class="pos-label">X</div><div class="pos-val" id="posX">0.000</div></div>
+      <div class="pos-box"><div class="pos-label">Y</div><div class="pos-val" id="posY">0.000</div></div>
+      <div class="pos-box"><div class="pos-label">Z</div><div class="pos-val" id="posZ">0.000</div></div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <div style="font-size:12px">Status: <b id="machineState" style="color:var(--accent2)">—</b></div>
+      <div style="font-size:12px">Feed: <b id="feedRate" style="color:var(--accent)">—</b></div>
+      <div style="font-size:12px">Spindle: <b id="spindleRPM" style="color:var(--accent)">—</b></div>
+    </div>
+    <div class="row3">
+      <button class="btn btn-outline btn-sm" onclick="sendCmd('?')">📡 Status</button>
+      <button class="btn btn-warn btn-sm" onclick="sendCmd('\x18')">🔄 Reset</button>
+      <button class="btn btn-danger btn-sm" onclick="sendCmd('!')">⏹ STOP</button>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="card">
+    <div class="card-title">⚡ Aksi Cepat</div>
+    <div class="macro-grid">
+      <button class="macro-btn" onclick="sendCmd('$H')">🏠 Homing</button>
+      <button class="macro-btn" onclick="sendCmd('~')">▶ Resume</button>
+      <button class="macro-btn" onclick="goHome()">📍 Go Home</button>
+      <button class="macro-btn" onclick="setZero()">🎯 Set Zero</button>
+      <button class="macro-btn" onclick="sendCmd('$X')">🔓 Unlock</button>
+      <button class="macro-btn" onclick="sendCmd('$')">📋 Param</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE: JOG -->
+<div id="page-jog" class="page">
+
+  <div class="card">
+    <div class="card-title">📍 Posisi Saat Ini</div>
+    <div class="pos-grid">
+      <div class="pos-box"><div class="pos-label">X</div><div class="pos-val" id="jogX">0.000</div></div>
+      <div class="pos-box"><div class="pos-label">Y</div><div class="pos-val" id="jogY">0.000</div></div>
+      <div class="pos-box"><div class="pos-label">Z</div><div class="pos-val" id="jogZ">0.000</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">🕹️ Joystick</div>
+    <div class="jog-wrap">
+      <!-- Step size -->
+      <div class="jog-step-row" style="margin-bottom:4px">
+        <div style="font-size:11px;color:var(--muted);align-self:center">Langkah:</div>
+        <button class="step-btn" onclick="setStep(0.1)">0.1</button>
+        <button class="step-btn active" onclick="setStep(1)">1</button>
+        <button class="step-btn" onclick="setStep(5)">5</button>
+        <button class="step-btn" onclick="setStep(10)">10</button>
+        <button class="step-btn" onclick="setStep(50)">50</button>
+      </div>
+
+      <div style="display:flex;gap:16px;align-items:center">
+        <!-- XY Pad -->
+        <div class="jog-grid">
+          <button class="jog-btn empty"></button>
+          <button class="jog-btn" onclick="jog('Y',1)">▲</button>
+          <button class="jog-btn empty"></button>
+
+          <button class="jog-btn" onclick="jog('X',-1)">◀</button>
+          <button class="jog-btn center" onclick="sendCmd('?')">?</button>
+          <button class="jog-btn" onclick="jog('X',1)">▶</button>
+
+          <button class="jog-btn empty"></button>
+          <button class="jog-btn" onclick="jog('Y',-1)">▼</button>
+          <button class="jog-btn empty"></button>
+        </div>
+
+        <!-- Z Axis -->
+        <div class="z-col">
+          <div style="font-size:10px;color:var(--muted);text-align:center;letter-spacing:1px">Z</div>
+          <button class="z-btn" onclick="jog('Z',1)">▲</button>
+          <button class="z-btn" onclick="jog('Z',-1)">▼</button>
+        </div>
+      </div>
+
+      <!-- Feed rate -->
+      <div class="slider-wrap" style="width:100%;padding:0 4px">
+        <div class="slider-label">
+          <span style="font-size:11px;color:var(--muted)">Feed Jog</span>
+          <span id="jogFeedLabel" style="font-size:11px;color:var(--accent)">1000 mm/min</span>
+        </div>
+        <input type="range" id="jogFeed" min="100" max="5000" step="100" value="1000" oninput="updateJogFeed(this.value)" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Spindle -->
+  <div class="card">
+    <div class="card-title">⚙️ Spindle</div>
+    <div class="slider-wrap">
+      <div class="slider-label">
+        <span>RPM</span>
+        <span id="spindleLabel" style="color:var(--accent)">0 RPM</span>
+      </div>
+      <input type="range" id="spindleSlider" min="0" max="24000" step="100" value="0" oninput="updateSpindle(this.value)" />
+    </div>
+    <div class="row3">
+      <button class="btn btn-success btn-sm" onclick="spindleOn()">▶ ON</button>
+      <button class="btn btn-outline btn-sm" onclick="spindleOff()">⏹ OFF</button>
+      <button class="btn btn-outline btn-sm" onclick="coolantToggle()">💧 Coolant</button>
+    </div>
+  </div>
+
+  <!-- Goto / Set Coordinates -->
+  <div class="card">
+    <div class="card-title">📐 Go To Koordinat</div>
+    <div class="row3" style="margin-bottom:8px">
+      <div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:3px">X</div>
+        <input type="number" id="gotoX" value="0" step="0.1" />
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:3px">Y</div>
+        <input type="number" id="gotoY" value="0" step="0.1" />
+      </div>
+      <div>
+        <div style="font-size:10px;color:var(--muted);margin-bottom:3px">Z</div>
+        <input type="number" id="gotoZ" value="0" step="0.1" />
+      </div>
+    </div>
+    <div class="row2">
+      <button class="btn btn-primary" onclick="gotoCoord()">🚀 Pergi</button>
+      <button class="btn btn-outline" onclick="setZeroHere()">🎯 Zero di Sini</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE: GCODE -->
+<div id="page-gcode" class="page">
+
+  <div class="card">
+    <div class="card-title">📄 G-Code Program</div>
+    <textarea id="gcodeInput" placeholder="Paste G-code di sini...
+Contoh:
+G21
+G90
+G0 X0 Y0 Z5
+G1 Z-1 F100
+G1 X50 F800
+G1 Y50
+G1 X0
+G1 Y0
+G0 Z5
+M30"></textarea>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:10px">
+      <span id="gcodeInfo">0 baris</span>
+      <span id="gcodeProgress">0%</span>
+    </div>
+    <div class="row3">
+      <button class="btn btn-success btn-sm" id="btnRun" onclick="runGcode()">▶ Jalankan</button>
+      <button class="btn btn-warn btn-sm" id="btnPause" onclick="pauseGcode()" disabled>⏸ Pause</button>
+      <button class="btn btn-danger btn-sm" id="btnStop" onclick="stopGcode()" disabled>⏹ Stop</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">📂 Load File G-Code</div>
+    <input type="file" id="fileInput" accept=".nc,.gcode,.txt,.g" onchange="loadFile(event)" style="display:none" />
+    <button class="btn btn-outline btn-full" onclick="document.getElementById('fileInput').click()">📁 Buka File .nc / .gcode</button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">⚡ Template Cepat</div>
+    <div class="macro-grid">
+      <button class="macro-btn" onclick="loadTemplate('square')">⬛ Kotak 10mm</button>
+      <button class="macro-btn" onclick="loadTemplate('circle')">⭕ Lingkaran</button>
+      <button class="macro-btn" onclick="loadTemplate('home')">🏠 Go Home</button>
+      <button class="macro-btn" onclick="loadTemplate('probe')">📏 Z-Probe</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE: CONSOLE -->
+<div id="page-console" class="page">
+  <div class="card">
+    <div class="card-title">💻 Terminal Serial</div>
+    <div id="console"></div>
+    <div class="cmd-row">
+      <input type="text" id="cmdInput" placeholder="Ketik perintah GRBL..." onkeydown="if(event.key==='Enter')sendRaw()" />
+      <button class="btn btn-primary btn-sm" onclick="sendRaw()">▶</button>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">📋 Perintah Umum</div>
+    <div class="macro-grid">
+      <button class="macro-btn" onclick="sendCmd('$$')">$$ Params</button>
+      <button class="macro-btn" onclick="sendCmd('$#')">$# Offsets</button>
+      <button class="macro-btn" onclick="sendCmd('$G')">$G State</button>
+      <button class="macro-btn" onclick="sendCmd('$I')">$I Info</button>
+      <button class="macro-btn" onclick="sendCmd('$N')">$N Startup</button>
+      <button class="macro-btn" onclick="sendCmd('$C')">$C Check</button>
+      <button class="macro-btn" onclick="sendCmd('\x18')">Ctrl+X Reset</button>
+      <button class="macro-btn btn-danger" onclick="clearConsole()">🗑 Hapus Log</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════ PAGE: SETTINGS -->
+<div id="page-settings" class="page">
+  <div class="card">
+    <div class="card-title">⚙️ Pengaturan Mesin</div>
+    <div class="setting-row">
+      <div><div class="setting-label">Unit</div><div class="setting-sub">mm atau inch</div></div>
+      <select id="unitSelect" style="width:90px" onchange="setUnit()">
+        <option value="mm">mm</option>
+        <option value="inch">Inch</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Mode Posisi</div><div class="setting-sub">Absolut / Relatif</div></div>
+      <select id="posMode" style="width:90px" onchange="setPosMode()">
+        <option value="abs">G90 Abs</option>
+        <option value="rel">G91 Rel</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Feed Rate Default</div><div class="setting-sub">mm/min</div></div>
+      <input type="number" id="defaultFeed" value="1000" style="width:90px" />
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Auto Polling Status</div><div class="setting-sub">Tanya status tiap 500ms</div></div>
+      <label class="toggle"><input type="checkbox" id="autoPoll" checked onchange="toggleAutoPoll()" /><span class="toggle-slider"></span></label>
+    </div>
+    <div class="setting-row">
+      <div><div class="setting-label">Tampil Echo</div><div class="setting-sub">Tampilkan perintah di konsol</div></div>
+      <label class="toggle"><input type="checkbox" id="showEcho" checked /><span class="toggle-slider"></span></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">💾 GRBL Parameters</div>
+    <div class="row2" style="margin-bottom:8px">
+      <button class="btn btn-outline btn-sm" onclick="sendCmd('$$')">Baca $$</button>
+      <button class="btn btn-outline btn-sm" onclick="sendCmd('$#')">Baca $#</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.7">
+      Ketik <b style="color:var(--accent)">$100=250</b> di konsol untuk mengubah parameter step/mm.<br>
+      <b style="color:var(--accent)">$110=1000</b> = max feed rate X
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">ℹ️ Tentang</div>
+    <div style="text-align:center;margin-bottom:12px">
+      <img src="icon-192.png" alt="KL Production" style="height:64px;border-radius:10px" />
+    </div>
+    <div style="font-size:12px;color:var(--muted);line-height:1.9;text-align:center">
+      <b style="color:#adff2f;font-size:14px;letter-spacing:1px">KL PRODUCTION</b><br>
+      <b style="color:var(--text)">GRBL Controller v1.0</b><br>
+      Kompatibel dengan GRBL 0.9 / 1.1<br>
+      Web Serial API (Chrome/Edge Android &amp; Desktop)<br>
+      <br>
+      <span style="color:#adff2f">Install:</span> Tap ⋮ menu → "Add to Home Screen"<br>
+      <br>
+      <span style="color:var(--text);font-weight:600">📞 081217061741</span><br>
+      <span style="font-size:10px;margin-top:4px;display:block">© 2025 Dibuat oleh KL Production<br>Hak cipta dilindungi undang-undang</span>
+    </div>
+  </div>
+  <div class="bottom-space"></div>
+</div>
+
+    <!-- KL PRODUCTION FOOTER -->
+    <div style="text-align:center;padding:16px 16px 28px;border-top:1px solid var(--border);margin-top:8px">
+      <img src="icon-192.png" alt="KL Production" style="height:48px;border-radius:8px;margin-bottom:8px;display:block;margin-left:auto;margin-right:auto" />
+      <div style="font-size:13px;font-weight:700;color:#adff2f;letter-spacing:2px">KL PRODUCTION</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:2px">GRBL Controller v1.0</div>
+      <div style="font-size:10px;color:var(--muted);margin-top:4px">© 2025 KL Production – Dibuat oleh KL Production</div>
+      <div style="font-size:10px;color:var(--muted)">📞 081217061741</div>
+    </div>
+
+<div id="toast"></div>
+
+<script>
+// ════════════════════════════ STATE ════════════════════════════
+let port = null, reader = null, writer = null;
+let connected = false;
+let pollInterval = null;
+let gcodeLines = [], gcodeIndex = 0, gcodeRunning = false, gcodePaused = false;
+let jogStep = 1, jogFeedRate = 1000;
+let coolantOn = false;
+let consoleBuffer = '';
+
+// ════════════════════════════ TABS ════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const tabs = ['connect','jog','gcode','console','settings'];
+  document.querySelectorAll('.tab')[tabs.indexOf(name)].classList.add('active');
+}
+
+// ════════════════════════════ SERIAL ════════════════════════════
+async function connectSerial() {
+  if (!('serial' in navigator)) {
+    toast('❌ Web Serial tidak didukung. Gunakan Chrome/Edge.', 3000);
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    await port.open({
+      baudRate: parseInt(document.getElementById('baudRate').value),
+      dataBits: parseInt(document.getElementById('dataBits').value),
+      stopBits: 1, parity: 'none'
+    });
+    writer = port.writable.getWriter();
+    connected = true;
+    updateConnectionUI(true);
+    toast('✅ Terhubung ke mesin!');
+    startReading();
+    if (document.getElementById('autoPoll').checked) startPolling();
+    setTimeout(() => sendCmd('\r\n'), 500); // wake GRBL
+  } catch(e) {
+    toast('❌ ' + e.message, 3000);
+  }
+}
+
+async function disconnectSerial() {
+  try {
+    stopPolling();
+    if (reader) { await reader.cancel(); reader = null; }
+    if (writer) { await writer.close(); writer = null; }
+    if (port)   { await port.close();   port = null; }
+  } catch(e) {}
+  connected = false;
+  updateConnectionUI(false);
+  toast('🔌 Koneksi diputus');
+}
+
+function updateConnectionUI(conn) {
+  document.getElementById('statusDot').className = conn ? 'connected' : '';
+  document.getElementById('statusText').textContent = conn ? 'Terhubung' : 'Tidak terhubung';
+  document.getElementById('btnConnect').disabled = conn;
+  document.getElementById('btnDisconnect').disabled = !conn;
+}
+
+// ════════════════════════════ READ ════════════════════════════
+async function startReading() {
+  const decoder = new TextDecoderStream();
+  port.readable.pipeTo(decoder.writable).catch(() => {});
+  reader = decoder.readable.getReader();
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      consoleBuffer += value;
+      let lines = consoleBuffer.split('\n');
+      consoleBuffer = lines.pop();
+      for (let line of lines) {
+        line = line.trim();
+        if (line) handleResponse(line);
+      }
+    }
+  } catch(e) { if (connected) logConsole('Koneksi terputus', 'err'); }
+}
+
+function handleResponse(line) {
+  logConsole(line, 'recv');
+  // Status report: <Idle|MPos:0.000,0.000,0.000|...>
+  if (line.startsWith('<')) {
+    const parts = line.replace(/[<>]/g,'').split('|');
+    const state = parts[0];
+    document.getElementById('machineState').textContent = state;
+    // Color state
+    const el = document.getElementById('machineState');
+    if (state === 'Idle') el.style.color = 'var(--accent2)';
+    else if (state === 'Run') el.style.color = 'var(--accent)';
+    else if (state === 'Alarm') { el.style.color = 'var(--danger)'; document.getElementById('alarmBanner').classList.add('show'); }
+    else el.style.color = 'var(--warn)';
+    if (state !== 'Alarm') document.getElementById('alarmBanner').classList.remove('show');
+
+    for (let p of parts) {
+      if (p.startsWith('MPos:') || p.startsWith('WPos:')) {
+        const xyz = p.split(':')[1].split(',');
+        updatePosition(xyz[0], xyz[1], xyz[2]);
+      }
+      if (p.startsWith('FS:')) {
+        const fs = p.split(':')[1].split(',');
+        document.getElementById('feedRate').textContent = fs[0] + ' mm/min';
+        document.getElementById('spindleRPM').textContent = fs[1] + ' RPM';
+      }
+    }
+    // Advance gcode queue
+    if (gcodeRunning && !gcodePaused && state === 'Idle') sendNextLine();
+  }
+  if (line === 'ok' && gcodeRunning && !gcodePaused) sendNextLine();
+}
+
+function updatePosition(x, y, z) {
+  const fmt = v => parseFloat(v).toFixed(3);
+  ['X','Y','Z'].forEach((ax, i) => {
+    const val = [x,y,z][i];
+    document.getElementById('pos'+ax).textContent = fmt(val);
+    document.getElementById('jog'+ax).textContent = fmt(val);
+  });
+}
+
+// ════════════════════════════ SEND ════════════════════════════
+async function sendCmd(cmd) {
+  if (!connected) { toast('⚠ Belum terhubung!'); return; }
+  try {
+    const data = new TextEncoder().encode(cmd.endsWith('\n') ? cmd : cmd + '\n');
+    await writer.write(data);
+    if (document.getElementById('showEcho').checked && cmd !== '?') logConsole(cmd.replace('\n',''), 'sent');
+  } catch(e) { toast('❌ Gagal kirim: ' + e.message); }
+}
+
+function sendRaw() {
+  const input = document.getElementById('cmdInput');
+  if (input.value.trim()) { sendCmd(input.value.trim()); input.value = ''; }
+}
+
+// ════════════════════════════ JOG ════════════════════════════
+function setStep(val) {
+  jogStep = val;
+  document.querySelectorAll('.step-btn').forEach(b => {
+    b.classList.toggle('active', parseFloat(b.textContent) === val);
+  });
+}
+
+function updateJogFeed(val) {
+  jogFeedRate = val;
+  document.getElementById('jogFeedLabel').textContent = val + ' mm/min';
+}
+
+function jog(axis, dir) {
+  const dist = (dir * jogStep).toFixed(3);
+  sendCmd(`$J=G91 G21 ${axis}${dist} F${jogFeedRate}`);
+}
+
+// ════════════════════════════ SPINDLE ════════════════════════════
+function updateSpindle(val) {
+  document.getElementById('spindleLabel').textContent = val + ' RPM';
+}
+function spindleOn() {
+  const rpm = document.getElementById('spindleSlider').value;
+  sendCmd(`M3 S${rpm}`);
+}
+function spindleOff() { sendCmd('M5'); }
+function coolantToggle() {
+  coolantOn = !coolantOn;
+  sendCmd(coolantOn ? 'M8' : 'M9');
+  toast(coolantOn ? '💧 Coolant ON' : '💧 Coolant OFF');
+}
+
+// ════════════════════════════ POSITIONING ════════════════════════════
+function goHome() { sendCmd('G90 G0 X0 Y0'); }
+function setZero() { sendCmd('G10 L20 P1 X0 Y0 Z0'); toast('🎯 Zero ditetapkan!'); }
+function setZeroHere() { sendCmd('G10 L20 P1 X0 Y0 Z0'); toast('🎯 Zero di posisi ini!'); }
+function gotoCoord() {
+  const x = document.getElementById('gotoX').value;
+  const y = document.getElementById('gotoY').value;
+  const z = document.getElementById('gotoZ').value;
+  const feed = document.getElementById('defaultFeed').value || 1000;
+  sendCmd(`G90 G1 X${x} Y${y} Z${z} F${feed}`);
+}
+
+// ════════════════════════════ GCODE ════════════════════════════
+function loadFile(evt) {
+  const file = evt.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    document.getElementById('gcodeInput').value = e.target.result;
+    updateGcodeInfo();
+    toast('📂 ' + file.name + ' dimuat!');
+  };
+  reader.readAsText(file);
+}
+
+function updateGcodeInfo() {
+  const lines = document.getElementById('gcodeInput').value.trim().split('\n').filter(l => l.trim() && !l.startsWith(';') && !l.startsWith('%'));
+  document.getElementById('gcodeInfo').textContent = lines.length + ' baris';
+  return lines;
+}
+
+document.getElementById('gcodeInput').addEventListener('input', updateGcodeInfo);
+
+function runGcode() {
+  if (!connected) { toast('⚠ Belum terhubung!'); return; }
+  gcodeLines = updateGcodeInfo();
+  gcodeIndex = 0;
+  gcodeRunning = true;
+  gcodePaused = false;
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('btnPause').disabled = false;
+  document.getElementById('btnStop').disabled = false;
+  sendNextLine();
+}
+
+function sendNextLine() {
+  if (!gcodeRunning || gcodePaused) return;
+  if (gcodeIndex >= gcodeLines.length) {
+    gcodeRunning = false;
+    document.getElementById('btnRun').disabled = false;
+    document.getElementById('btnPause').disabled = true;
+    document.getElementById('btnStop').disabled = true;
+    document.getElementById('progressBar').style.width = '100%';
+    document.getElementById('gcodeProgress').textContent = '100%';
+    toast('✅ Program selesai!', 3000);
+    return;
+  }
+  const line = gcodeLines[gcodeIndex].split(';')[0].trim();
+  gcodeIndex++;
+  const pct = Math.round((gcodeIndex / gcodeLines.length) * 100);
+  document.getElementById('progressBar').style.width = pct + '%';
+  document.getElementById('gcodeProgress').textContent = pct + '%';
+  if (line) sendCmd(line);
+  else sendNextLine();
+}
+
+function pauseGcode() {
+  gcodePaused = !gcodePaused;
+  sendCmd(gcodePaused ? '!' : '~');
+  document.getElementById('btnPause').textContent = gcodePaused ? '▶ Lanjut' : '⏸ Pause';
+  toast(gcodePaused ? '⏸ Di-pause' : '▶ Dilanjutkan');
+}
+
+function stopGcode() {
+  gcodeRunning = false; gcodePaused = false; gcodeIndex = 0;
+  sendCmd('!');
+  sendCmd('\x18');
+  document.getElementById('btnRun').disabled = false;
+  document.getElementById('btnPause').disabled = true;
+  document.getElementById('btnStop').disabled = true;
+  document.getElementById('progressBar').style.width = '0%';
+  document.getElementById('gcodeProgress').textContent = '0%';
+  document.getElementById('btnPause').textContent = '⏸ Pause';
+  toast('⏹ Dihentikan', 2000);
+}
+
+function loadTemplate(type) {
+  const tpl = {
+    square: `; Kotak 10x10mm kedalaman 1mm
+G21 G90
+G0 X0 Y0 Z5
+M3 S10000
+G1 Z-1 F100
+G1 X10 F800
+G1 Y10
+G1 X0
+G1 Y0
+G0 Z5
+M5
+M30`,
+    circle: `; Lingkaran diameter 20mm
+G21 G90
+G0 X10 Y0 Z5
+M3 S10000
+G1 Z-1 F100
+G2 X10 Y0 I-10 J0 F600
+G0 Z5
+M5
+M30`,
+    home: `G90
+G0 X0 Y0
+G0 Z0`,
+    probe: `; Z-Probe
+G91
+G38.2 Z-50 F100
+G10 L20 P1 Z0
+G0 Z5
+G90`
+  };
+  document.getElementById('gcodeInput').value = tpl[type] || '';
+  updateGcodeInfo();
+  toast('📋 Template dimuat!');
+}
+
+// ════════════════════════════ SETTINGS ════════════════════════════
+function setUnit() {
+  const unit = document.getElementById('unitSelect').value;
+  sendCmd(unit === 'mm' ? 'G21' : 'G20');
+  toast('Unit: ' + unit);
+}
+function setPosMode() {
+  const m = document.getElementById('posMode').value;
+  sendCmd(m === 'abs' ? 'G90' : 'G91');
+}
+function toggleAutoPoll() {
+  if (document.getElementById('autoPoll').checked) startPolling();
+  else stopPolling();
+}
+
+// ════════════════════════════ POLLING ════════════════════════════
+function startPolling() {
+  if (pollInterval) return;
+  pollInterval = setInterval(() => { if (connected) sendCmd('?'); }, 500);
+}
+function stopPolling() {
+  if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+}
+
+// ════════════════════════════ CONSOLE ════════════════════════════
+function logConsole(msg, type = 'recv') {
+  const el = document.getElementById('console');
+  const div = document.createElement('div');
+  div.className = 'con-line ' + type;
+  const prefix = type === 'sent' ? '► ' : type === 'err' ? '✖ ' : '◀ ';
+  div.textContent = prefix + msg;
+  el.appendChild(div);
+  if (el.children.length > 200) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+function clearConsole() { document.getElementById('console').innerHTML = ''; }
+
+// ════════════════════════════ TOAST ════════════════════════════
+let toastTimer;
+function toast(msg, dur = 2000) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), dur);
+}
+
+// ════════════════════════════ INIT ════════════════════════════
+logConsole('GRBLctrl siap. Hubungkan perangkat serial.', 'sys');
+logConsole('Gunakan Chrome/Edge dan klik Hubungkan.', 'sys');
+updateGcodeInfo();
+
+// Register Service Worker for PWA
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
